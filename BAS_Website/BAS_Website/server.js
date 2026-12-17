@@ -4,6 +4,7 @@ const path = require('path');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const multer = require('multer');
+const Redis = require('ioredis');
 const { DEFAULT_CHAPTERS, DEFAULT_SETTINGS } = require('./seed');
 
 const SECRET = process.env.JWT_SECRET || 'change-this-secret';
@@ -11,8 +12,24 @@ const PORT = process.env.PORT || 3000;
 const IS_VERCEL = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
 const KV_URL = (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, '');
 const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
-const HAS_REMOTE_DB = Boolean(KV_URL && KV_TOKEN);
+const REDIS_URL = process.env.REDIS_URL || process.env.STORAGE_REDIS_URL || process.env.KV_URL || '';
+const HAS_KV_REST = Boolean(KV_URL && KV_TOKEN);
+const HAS_REMOTE_DB = Boolean(HAS_KV_REST || REDIS_URL);
 const KV_KEY = process.env.BAS_DB_KEY || 'bas_website_db_v1';
+
+let redisClient = null;
+function getRedisClient() {
+  if (!REDIS_URL) return null;
+  if (!redisClient) {
+    redisClient = new Redis(REDIS_URL, {
+      maxRetriesPerRequest: 2,
+      connectTimeout: 5000,
+      enableReadyCheck: false
+    });
+    redisClient.on('error', err => console.error('Redis error:', err.message));
+  }
+  return redisClient;
+}
 
 const BUNDLED_DB = path.join(__dirname, 'data', 'db.json');
 const DATA_DIR = IS_VERCEL ? path.join('/tmp', 'bas-data') : path.join(__dirname, 'data');
@@ -99,13 +116,20 @@ try { fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2)); } catch (e) {}
 async function syncFromRemote() {
   if (!HAS_REMOTE_DB) return;
   try {
-    const res = await fetch(`${KV_URL}/get/${encodeURIComponent(KV_KEY)}`, {
-      headers: { Authorization: `Bearer ${KV_TOKEN}` }
-    });
-    if (!res.ok) return;
-    const payload = await res.json();
-    if (payload && payload.result) {
-      const parsed = typeof payload.result === 'string' ? JSON.parse(payload.result) : payload.result;
+    let rawStr = null;
+    if (HAS_KV_REST) {
+      const res = await fetch(`${KV_URL}/get/${encodeURIComponent(KV_KEY)}`, {
+        headers: { Authorization: `Bearer ${KV_TOKEN}` }
+      });
+      if (!res.ok) return;
+      const payload = await res.json();
+      rawStr = payload ? payload.result : null;
+    } else if (REDIS_URL) {
+      rawStr = await getRedisClient().get(KV_KEY);
+    }
+
+    if (rawStr) {
+      const parsed = typeof rawStr === 'string' ? JSON.parse(rawStr) : rawStr;
       db = normalizeDb(parsed);
     } else {
       await save();
@@ -118,7 +142,7 @@ async function syncFromRemote() {
 async function save() {
   const json = JSON.stringify(db, null, 2);
   try { fs.writeFileSync(DB_FILE, json); } catch (e) {}
-  if (HAS_REMOTE_DB) {
+  if (HAS_KV_REST) {
     const res = await fetch(`${KV_URL}/set/${encodeURIComponent(KV_KEY)}`, {
       method: 'POST',
       headers: {
@@ -131,6 +155,8 @@ async function save() {
       const txt = await res.text().catch(() => '');
       throw new Error('Remote DB save failed: ' + txt);
     }
+  } else if (REDIS_URL) {
+    await getRedisClient().set(KV_KEY, json);
   }
 }
 
