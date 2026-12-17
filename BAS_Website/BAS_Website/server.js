@@ -8,12 +8,17 @@ const { DEFAULT_CHAPTERS, DEFAULT_SETTINGS } = require('./seed');
 
 const SECRET = process.env.JWT_SECRET || 'change-this-secret';
 const PORT = process.env.PORT || 3000;
-const DATA_DIR = path.join(__dirname, 'data');
-const UPLOAD_DIR = path.join(__dirname, 'uploads');
+const IS_VERCEL = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+const BUNDLED_DB = path.join(__dirname, 'data', 'db.json');
+const DATA_DIR = IS_VERCEL ? path.join('/tmp', 'bas-data') : path.join(__dirname, 'data');
+const UPLOAD_DIR = IS_VERCEL ? path.join('/tmp', 'bas-uploads') : path.join(__dirname, 'uploads');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+if (IS_VERCEL && !fs.existsSync(DB_FILE) && fs.existsSync(BUNDLED_DB)) {
+  try { fs.copyFileSync(BUNDLED_DB, DB_FILE); } catch (e) {}
+}
 
 const KEYS = ['family', 'member', 'insure', 'donate', 'katnalu', 'biodata', 'board', 'exboard', 'honor', 'vcom', 'core', 'gallery', 'fin'];
 const PAY_KEYS = ['member', 'insure', 'donate'];
@@ -567,6 +572,10 @@ app.use((err, req, res, next) => {
   res.status(400).json({ e: err.message || 'విజ్ఞప్తి విఫలమైంది' });
 });
 
-app.listen(PORT, () => {
-  console.log('BAS website running: http://localhost:' + PORT);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log('BAS website running: http://localhost:' + PORT);
+  });
+}
+
+module.exports = app;
