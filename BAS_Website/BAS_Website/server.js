@@ -41,13 +41,15 @@ function loadDb() {
   if (!data.chapters || typeof data.chapters !== 'object') data.chapters = {};
   if (!data.settings || typeof data.settings !== 'object') data.settings = { ...DEFAULT_SETTINGS };
 
-  // Keep settings.names synced with legacy db.names
+  // Keep settings.names synced with legacy db.names, and fill defaults if empty
   if (Array.isArray(data.names) && (!Array.isArray(data.settings.names) || data.settings.names.every(x => !x))) {
     data.settings.names = [0, 1, 2].map(i => String(data.names[i] || ''));
   }
   data.settings = { ...DEFAULT_SETTINGS, ...data.settings };
-  data.settings.names = [0, 1, 2].map(i => String((data.settings.names || [])[i] || ''));
-  data.settings.roles = [0, 1, 2].map(i => String((data.settings.roles || [])[i] || ''));
+  const curNames = [0, 1, 2].map(i => String((data.settings.names || [])[i] || ''));
+  const curRoles = [0, 1, 2].map(i => String((data.settings.roles || [])[i] || ''));
+  data.settings.names = curNames.every(x => !x) ? [...DEFAULT_SETTINGS.names] : curNames;
+  data.settings.roles = curRoles.every(x => !x) ? [...DEFAULT_SETTINGS.roles] : curRoles;
   data.names = [...data.settings.names];
 
   // Seed default chapters if empty (or migrate legacy db.text if present)

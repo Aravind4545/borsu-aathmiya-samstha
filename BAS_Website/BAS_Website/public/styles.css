@@ -328,6 +328,50 @@ main {
   object-position: top center;
 }
 
+/* Horizontal Member Slider */
+.h-slide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.h-slide-btns {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.h-slide-track {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  padding: 6px 2px 10px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.h-slide-track::-webkit-scrollbar {
+  height: 7px;
+}
+
+.h-slide-track::-webkit-scrollbar-thumb {
+  background: rgba(241, 90, 34, 0.45);
+  border-radius: 10px;
+}
+
+.h-slide-track .pc {
+  flex: 0 0 260px;
+  scroll-snap-align: start;
+}
+
+@media (max-width: 600px) {
+  .h-slide-track .pc {
+    flex: 0 0 76%;
+  }
+}
+
 .pc b {
   display: block;
   margin: 8px 0 3px;

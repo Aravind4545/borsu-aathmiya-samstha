@@ -52,7 +52,13 @@ let U = null;
 let TOKEN = '';
 let NEXT = 'home';
 let CACHE = {};
-let SETTINGS = { names: ['', '', ''], roles: ['', '', ''], marquee: '', contact: '', address: '' };
+let SETTINGS = {
+  names: ['సుబ్బారాయుడు గారు', 'సూరిబాబు గారు', 'రామభద్రప్రసాద్ (ఆర్ బి ప్రసాద్)'],
+  roles: ['ప్రెసిడెంట్', 'సెక్రటరీ', 'వెబ్‌సైట్ డిజైన్ డైరెక్షన్, కడియపులంక'],
+  marquee: '',
+  contact: '',
+  address: ''
+};
 let PAY_DRAFT = null;
 let TREE_STATE = { zoom: 1, collapsed: {}, highlightId: '' };
 let GALLERY_STATE = { album: 'ALL', limit: 36, list: [] };
@@ -175,6 +181,12 @@ async function render() {
   window.scrollTo(0, 0);
 }
 
+function slideMembers(dir) {
+  const el = $('mem_slider');
+  if (!el) return;
+  el.scrollBy({ left: dir * 275, behavior: 'smooth' });
+}
+
 function tapTile(k) {
   if (!U) {
     NEXT = k;
@@ -223,14 +235,20 @@ function homeView() {
     </div>
 
     <div class="card">
-      <h2>👥 బొర్సు ప్రముఖులు / సభ్యులు</h2>
-      <div class="grid mem">
+      <div class="h-slide-head">
+        <h2 style="margin:0">👥 బొర్సు సభ్యులు</h2>
+        <div class="h-slide-btns">
+          <button type="button" class="b s n" onclick="slideMembers(-1)" aria-label="మునుపటి">‹</button>
+          <button type="button" class="b s n" onclick="slideMembers(1)" aria-label="తదుపరి">›</button>
+        </div>
+      </div>
+      <div class="h-slide-track mem" id="mem_slider">
         ${['p1', 'p2', 'p3'].map((p, i) => `
           <div class="pc">
-            <img src="assets/${p}.jpg" alt="సభ్యుడు ${i + 1}">
+            <img src="assets/${p}.jpg" alt="${esc(SETTINGS.names[i] || 'సభ్యుడు ' + (i + 1))}">
             <div>
               <b>${esc(SETTINGS.names[i] || '') || '&nbsp;'}</b>
-              <div style="font-size:12px;color:var(--muted)">${esc(SETTINGS.roles[i] || '') || '&nbsp;'}</div>
+              <div style="font-size:12.5px;color:var(--sf);font-weight:700">${esc(SETTINGS.roles[i] || '') || '&nbsp;'}</div>
             </div>
           </div>`).join('')}
       </div>
