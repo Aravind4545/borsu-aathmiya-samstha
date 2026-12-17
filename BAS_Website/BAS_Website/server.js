@@ -5,7 +5,8 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const multer = require('multer');
 const Redis = require('ioredis');
-const { DEFAULT_CHAPTERS, DEFAULT_SETTINGS } = require('./seed');
+const { DEFAULT_CHAPTERS, DEFAULT_SETTINGS, SEED_USERS, SEED_ITEMS } = require('./seed');
+const SEED_PW_HASH = bcrypt.hashSync('member123', 8);
 
 const SECRET = process.env.JWT_SECRET || 'change-this-secret';
 const PORT = process.env.PORT || 3000;
@@ -94,6 +95,21 @@ function normalizeDb(rawData) {
       st: 'ok',
       createdAt: new Date().toISOString()
     });
+  }
+
+  if (!data._seeded) {
+    for (const su of SEED_USERS) {
+      if (!data.users.some(u => u.phone === su.phone)) {
+        const { defaultPw, ...rest } = su;
+        data.users.push({ ...rest, pw: SEED_PW_HASH });
+      }
+    }
+    for (const k of KEYS) {
+      if ((!Array.isArray(data.items[k]) || data.items[k].length === 0) && Array.isArray(SEED_ITEMS[k])) {
+        data.items[k] = SEED_ITEMS[k].map(item => ({ ...item }));
+      }
+    }
+    data._seeded = true;
   }
   return data;
 }

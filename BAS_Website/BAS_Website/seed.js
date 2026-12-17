@@ -1,5 +1,5 @@
-// Default Telugu seed content for History, Aims & Objectives, and Bylaws
-// Grounded in the reference documents (Surname values, Family system values, Borusu heritage)
+// Default Telugu seed content for History, Aims & Objectives, Bylaws,
+// plus initial Seed Database (Users, Family Tree, Committees, Bio-data, Payments, Gallery, Finance)
 
 const DEFAULT_CHAPTERS = {
   history: [
@@ -122,4 +122,213 @@ const DEFAULT_SETTINGS = {
   address: 'గోదావరి జిల్లాలు, ఆంధ్రప్రదేశ్'
 };
 
-module.exports = { DEFAULT_CHAPTERS, DEFAULT_SETTINGS };
+// Password for both seed member accounts below is: member123 (hashed at runtime in server.js if needed)
+const SEED_USERS = [
+  {
+    id: 'mem-seed-1',
+    name: 'బొర్సు వెంకటేశ్వరరావు',
+    phone: '9848011111',
+    village: 'కడియపులంక',
+    photo: '',
+    defaultPw: 'member123',
+    role: 'member',
+    st: 'ok',
+    createdAt: '2026-01-10T10:00:00.000Z'
+  },
+  {
+    id: 'mem-seed-2',
+    name: 'బొర్సు రమేష్ బాబు (కొత్త అభ్యర్థన)',
+    phone: '9848022222',
+    village: 'అమలాపురం',
+    photo: '',
+    defaultPw: 'member123',
+    role: 'member',
+    st: 'pending',
+    createdAt: '2026-01-15T10:00:00.000Z'
+  }
+];
+
+const SEED_ITEMS = {
+  family: [
+    {
+      id: 'fam-1',
+      name: 'సత్యనారాయణ రాజు',
+      surname: 'బొర్సు',
+      gender: 'పురుషుడు',
+      dob: '1950-05-12',
+      father_id: '',
+      father: '',
+      mother_id: '',
+      mother: '',
+      spouse_id: 'fam-2',
+      spouse: 'లక్ష్మీ నరసమ్మ',
+      village: 'కడియపులంక',
+      phone: '9848000001',
+      photo: '',
+      by: 'admin1',
+      createdAt: '2026-01-01T00:00:00.000Z'
+    },
+    {
+      id: 'fam-2',
+      name: 'లక్ష్మీ నరసమ్మ',
+      surname: 'బొర్సు',
+      gender: 'స్త్రీ',
+      dob: '1954-08-20',
+      father_id: '',
+      father: '',
+      mother_id: '',
+      mother: '',
+      spouse_id: 'fam-1',
+      spouse: 'సత్యనారాయణ రాజు',
+      village: 'కడియపులంక',
+      phone: '',
+      photo: '',
+      by: 'admin1',
+      createdAt: '2026-01-01T00:00:00.000Z'
+    },
+    {
+      id: 'fam-3',
+      name: 'సుబ్బారాయుడు',
+      surname: 'బొర్సు',
+      gender: 'పురుషుడు',
+      dob: '1972-04-15',
+      father_id: 'fam-1',
+      father: 'సత్యనారాయణ రాజు',
+      mother_id: 'fam-2',
+      mother: 'లక్ష్మీ నరసమ్మ',
+      spouse_id: '',
+      spouse: 'సరస్వతి',
+      village: 'కడియపులంక',
+      phone: '9848000002',
+      photo: '/assets/p1.jpg',
+      by: 'admin1',
+      createdAt: '2026-01-02T00:00:00.000Z'
+    },
+    {
+      id: 'fam-4',
+      name: 'సూరిబాబు',
+      surname: 'బొర్సు',
+      gender: 'పురుషుడు',
+      dob: '1975-09-18',
+      father_id: 'fam-1',
+      father: 'సత్యనారాయణ రాజు',
+      mother_id: 'fam-2',
+      mother: 'లక్ష్మీ నరసమ్మ',
+      spouse_id: '',
+      spouse: 'పద్మావతి',
+      village: 'రాజమండ్రి',
+      phone: '9848000003',
+      photo: '/assets/p2.jpg',
+      by: 'admin1',
+      createdAt: '2026-01-02T00:00:00.000Z'
+    },
+    {
+      id: 'fam-5',
+      name: 'రామభద్రప్రసాద్ (ఆర్ బి ప్రసాద్)',
+      surname: 'బొర్సు',
+      gender: 'పురుషుడు',
+      dob: '1982-06-10',
+      father_id: 'fam-1',
+      father: 'సత్యనారాయణ రాజు',
+      mother_id: 'fam-2',
+      mother: 'లక్ష్మీ నరసమ్మ',
+      spouse_id: '',
+      spouse: '',
+      village: 'కడియపులంక',
+      phone: '9848000004',
+      photo: '/assets/p3.jpg',
+      by: 'admin1',
+      createdAt: '2026-01-02T00:00:00.000Z'
+    },
+    {
+      id: 'fam-6',
+      name: 'అరవింద్',
+      surname: 'బొర్సు',
+      gender: 'పురుషుడు',
+      dob: '2001-02-14',
+      father_id: 'fam-3',
+      father: 'సుబ్బారాయుడు',
+      mother_id: '',
+      mother: 'సరస్వతి',
+      spouse_id: '',
+      spouse: '',
+      village: 'కడియపులంక',
+      phone: '9848000005',
+      photo: '',
+      by: 'mem-seed-1',
+      createdAt: '2026-01-03T00:00:00.000Z'
+    },
+    {
+      id: 'fam-7',
+      name: 'దివ్య శ్రీ',
+      surname: 'బొర్సు',
+      gender: 'స్త్రీ',
+      dob: '2003-11-22',
+      father_id: 'fam-4',
+      father: 'సూరిబాబు',
+      mother_id: '',
+      mother: 'పద్మావతి',
+      spouse_id: '',
+      spouse: '',
+      village: 'రాజమండ్రి',
+      phone: '',
+      photo: '',
+      by: 'admin1',
+      createdAt: '2026-01-03T00:00:00.000Z'
+    }
+  ],
+  board: [
+    { id: 'brd-1', name: 'సుబ్బారాయుడు గారు', post: 'ప్రెసిడెంట్', village: 'కడియపులంక', phone: '9848000002', order: '1', photo: '/assets/p1.jpg' },
+    { id: 'brd-2', name: 'సూరిబాబు గారు', post: 'సెక్రటరీ', village: 'రాజమండ్రి', phone: '9848000003', order: '2', photo: '/assets/p2.jpg' },
+    { id: 'brd-3', name: 'రామభద్రప్రసాద్ (ఆర్ బి ప్రసాద్)', post: 'వెబ్‌సైట్ డిజైన్ డైరెక్షన్', village: 'కడియపులంక', phone: '9848000004', order: '3', photo: '/assets/p3.jpg' },
+    { id: 'brd-4', name: 'బొర్సు వెంకటరావు', post: 'కోశాధికారి', village: 'అమలాపురం', phone: '9848000010', order: '4', photo: '' }
+  ],
+  exboard: [
+    { id: 'exb-1', name: 'బొర్సు నరసింహారావు', post: 'మాజీ అధ్యక్షులు (2012-2018)', village: 'కడియపులంక', phone: '9848000011', order: '1', photo: '' },
+    { id: 'exb-2', name: 'బొర్సు కృష్ణమూర్తి', post: 'మాజీ కార్యదర్శి (2012-2018)', village: 'కాకినాడ', phone: '9848000012', order: '2', photo: '' }
+  ],
+  honor: [
+    { id: 'hon-1', name: 'బొర్సు సత్యనారాయణ రాజు', post: 'గౌరవ అధ్యక్షులు', village: 'కడియపులంక', phone: '9848000001', order: '1', photo: '' },
+    { id: 'hon-2', name: 'బొర్సు రామచంద్రరావు', post: 'గౌరవ సలహాదారు', village: 'రాజమండ్రి', phone: '9848000013', order: '2', photo: '' }
+  ],
+  vcom: [
+    { id: 'vcm-1', name: 'బొర్సు వెంకటేశ్వరరావు', post: 'గ్రామ కమిటీ కన్వీనర్', village: 'కడియపులంక', phone: '9848011111', order: '1', photo: '' },
+    { id: 'vcm-2', name: 'బొర్సు ప్రసాదరావు', post: 'గ్రామ కమిటీ కన్వీనర్', village: 'అమలాపురం', phone: '9848000014', order: '2', photo: '' },
+    { id: 'vcm-3', name: 'బొర్సు నాగేశ్వరరావు', post: 'గ్రామ కమిటీ కన్వీనర్', village: 'కాకినాడ', phone: '9848000015', order: '3', photo: '' }
+  ],
+  core: [
+    { id: 'cor-1', name: 'బొర్సు శ్రీనివాస్', post: 'కోర్ కమిటీ సభ్యుడు', village: 'రాజమండ్రి', phone: '9848000016', order: '1', photo: '' },
+    { id: 'cor-2', name: 'బొర్సు రవికుమార్', post: 'కోర్ కమిటీ సభ్యుడు', village: 'కడియపులంక', phone: '9848000017', order: '2', photo: '' }
+  ],
+  member: [
+    { id: 'mem-1', name: 'బొర్సు వెంకటేశ్వరరావు', phone: '9848011111', village: 'కడియపులంక', plan: 'life', planLabel: 'ఆజీవ సభ్యత్వం (Lifetime)', amount: 2000, method: 'UPI', status: 'DEMO', txn: 'DEMO100201', date: '10/1/2026', isoDate: '2026-01-10', by: 'mem-seed-1', createdAt: '2026-01-10T10:15:00.000Z' },
+    { id: 'mem-2', name: 'సుబ్బారాయుడు గారు', phone: '9848000002', village: 'కడియపులంక', plan: 'family', planLabel: 'కుటుంబ సభ్యత్వం (Family)', amount: 5000, method: 'NetBanking', status: 'DEMO', txn: 'DEMO100202', date: '11/1/2026', isoDate: '2026-01-11', by: 'admin1', createdAt: '2026-01-11T10:15:00.000Z' }
+  ],
+  insure: [
+    { id: 'ins-1', name: 'బొర్సు వెంకటేశ్వరరావు', phone: '9848011111', village: 'కడియపులంక', policy: 'family', policyLabel: 'కుటుంబ రక్ష పాలసీ (Family Shield)', nominee: 'బొర్సు లక్ష్మి', relation: 'భార్య', amount: 2500, method: 'UPI', status: 'DEMO', txn: 'DEMO200301', date: '12/1/2026', isoDate: '2026-01-12', by: 'mem-seed-1', createdAt: '2026-01-12T09:00:00.000Z' }
+  ],
+  donate: [
+    { id: 'don-1', name: 'సుబ్బారాయుడు గారు', village: 'కడియపులంక', purpose: 'కన్వెన్షన్ హాల్', amount: 5000, method: 'UPI', note: 'సంస్థ కన్వెన్షన్ నిధికి', status: 'DEMO', txn: 'DEMO300401', date: '12/1/2026', isoDate: '2026-01-12', by: 'admin1', createdAt: '2026-01-12T11:00:00.000Z' },
+    { id: 'don-2', name: 'సూరిబాబు గారు', village: 'రాజమండ్రి', purpose: 'విద్య సహాయం', amount: 2500, method: 'Card', note: 'విద్యార్థుల ఉపకార వేతనాలకు', status: 'DEMO', txn: 'DEMO300402', date: '13/1/2026', isoDate: '2026-01-13', by: 'admin1', createdAt: '2026-01-13T11:00:00.000Z' }
+  ],
+  katnalu: [
+    { id: 'kat-1', name: 'బొర్సు సుబ్బారాయుడు', to: 'బొర్సు అరవింద్ వివాహం', amount: 2116, event: 'వివాహ శుభకట్నం', date: '14/1/2026', isoDate: '2026-01-14', photo: '', by: 'admin1', createdAt: '2026-01-14T12:00:00.000Z' },
+    { id: 'kat-2', name: 'బొర్సు సూరిబాబు', to: 'బొర్సు వెంకటేశ్వరరావు గృహప్రవేశం', amount: 1116, event: 'గృహప్రవేశం', date: '15/1/2026', isoDate: '2026-01-15', photo: '', by: 'admin1', createdAt: '2026-01-15T12:00:00.000Z' }
+  ],
+  biodata: [
+    { id: 'bio-1', name: 'బొర్సు కార్తీక్', gender: 'వరుడు', age: '27', education: 'B.Tech (CSE)', job: 'సాఫ్ట్‌వేర్ ఇంజనీర్, హైదరాబాద్', village: 'కడియపులంక', phone: '9848000021', details: 'ఎత్తు: 5\'10", గోత్రం: బొర్సు వంశం, తండ్రి: బొర్సు రామారావు', photo: '', by: 'admin1', createdAt: '2026-01-10T00:00:00.000Z' },
+    { id: 'bio-2', name: 'బొర్సు హారిక', gender: 'వధువు', age: '24', education: 'MBA (Finance)', job: 'బ్యాంక్ ఆఫీసర్, విజయవాడ', village: 'రాజమండ్రి', phone: '9848000022', details: 'ఎత్తు: 5\'4", కుటుంబం: సాంప్రదాయ కుటుంబం', photo: '', by: 'admin1', createdAt: '2026-01-11T00:00:00.000Z' }
+  ],
+  gallery: [
+    { id: 'gal-1', album: 'కన్వెన్షన్', caption: 'BAS కన్వెన్షన్ అధికారిక లోగో', photo: '/assets/convention.jpg', date: '10/1/2026', by: 'admin1', createdAt: '2026-01-10T00:00:00.000Z' },
+    { id: 'gal-2', album: 'వార్షిక సభలు', caption: 'సమిష్టిగా ముందుకు - సంస్థ చిహ్నం', photo: '/assets/logo.jpg', date: '11/1/2026', by: 'admin1', createdAt: '2026-01-11T00:00:00.000Z' },
+    { id: 'gal-3', album: 'పండుగలు', caption: 'వినాయక ప్రార్థన శుభారంభం', photo: '/assets/ganesh.jpg', date: '12/1/2026', by: 'admin1', createdAt: '2026-01-12T00:00:00.000Z' }
+  ],
+  fin: [
+    { id: 'fin-1', type: 'in', category: 'ప్రారంభ నిల్వ', note: 'సంస్థ బ్యాంక్ ప్రారంభ నిల్వ', amount: 15000, date: '2026-01-01', isoDate: '2026-01-01', by: 'admin1', createdAt: '2026-01-01T00:00:00.000Z' },
+    { id: 'fin-2', type: 'out', category: 'విద్యా సహాయం', note: 'విద్యార్థులకు పుస్తకాలు & ఉపకార వేతనం', amount: 4500, date: '2026-01-14', isoDate: '2026-01-14', by: 'admin1', createdAt: '2026-01-14T00:00:00.000Z' },
+    { id: 'fin-3', type: 'out', category: 'సభ నిర్వహణ', note: 'వార్షిక సమావేశం ఏర్పాట్లు', amount: 3000, date: '2026-01-15', isoDate: '2026-01-15', by: 'admin1', createdAt: '2026-01-15T00:00:00.000Z' }
+  ]
+};
+
+module.exports = { DEFAULT_CHAPTERS, DEFAULT_SETTINGS, SEED_USERS, SEED_ITEMS };
