@@ -9,6 +9,11 @@ const { DEFAULT_CHAPTERS, DEFAULT_SETTINGS } = require('./seed');
 const SECRET = process.env.JWT_SECRET || 'change-this-secret';
 const PORT = process.env.PORT || 3000;
 const IS_VERCEL = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+const KV_URL = (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, '');
+const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
+const HAS_REMOTE_DB = Boolean(KV_URL && KV_TOKEN);
+const KV_KEY = process.env.BAS_DB_KEY || 'bas_website_db_v1';
+
 const BUNDLED_DB = path.join(__dirname, 'data', 'db.json');
 const DATA_DIR = IS_VERCEL ? path.join('/tmp', 'bas-data') : path.join(__dirname, 'data');
 const UPLOAD_DIR = IS_VERCEL ? path.join('/tmp', 'bas-uploads') : path.join(__dirname, 'uploads');
@@ -25,23 +30,22 @@ const PAY_KEYS = ['member', 'insure', 'donate'];
 const MEMBER_OPEN_KEYS = ['family', 'biodata', ...PAY_KEYS];
 const TEXT_KEYS = ['history', 'aims', 'bylaw'];
 
-function loadDb() {
-  let data = { users: [], items: {}, text: {}, chapters: {}, settings: { ...DEFAULT_SETTINGS }, names: ['', '', ''] };
-  if (fs.existsSync(DB_FILE)) {
-    try {
-      const raw = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
-      data = { ...data, ...raw };
-    } catch (err) {
-      console.error('Failed to parse db.json, using defaults:', err.message);
-    }
-  }
+function normalizeDb(rawData) {
+  const data = {
+    users: [],
+    items: {},
+    text: {},
+    chapters: {},
+    settings: { ...DEFAULT_SETTINGS },
+    names: ['', '', ''],
+    ...(rawData && typeof rawData === 'object' ? rawData : {})
+  };
   if (!Array.isArray(data.users)) data.users = [];
   if (!data.items || typeof data.items !== 'object') data.items = {};
   if (!data.text || typeof data.text !== 'object') data.text = {};
   if (!data.chapters || typeof data.chapters !== 'object') data.chapters = {};
   if (!data.settings || typeof data.settings !== 'object') data.settings = { ...DEFAULT_SETTINGS };
 
-  // Keep settings.names synced with legacy db.names, and fill defaults if empty
   if (Array.isArray(data.names) && (!Array.isArray(data.settings.names) || data.settings.names.every(x => !x))) {
     data.settings.names = [0, 1, 2].map(i => String(data.names[i] || ''));
   }
@@ -52,7 +56,6 @@ function loadDb() {
   data.settings.roles = curRoles.every(x => !x) ? [...DEFAULT_SETTINGS.roles] : curRoles;
   data.names = [...data.settings.names];
 
-  // Seed default chapters if empty (or migrate legacy db.text if present)
   for (const k of TEXT_KEYS) {
     if (!Array.isArray(data.chapters[k]) || data.chapters[k].length === 0) {
       if (data.text[k] && String(data.text[k]).trim()) {
@@ -62,42 +65,107 @@ function loadDb() {
       }
     }
   }
+
+  if (!data.users.some(u => u.role === 'admin')) {
+    data.users.push({
+      id: 'admin1',
+      name: 'Admin',
+      phone: process.env.ADMIN_PHONE || 'admin',
+      village: 'Headquarters',
+      pw: bcrypt.hashSync(process.env.ADMIN_PASS || 'admin123', 8),
+      role: 'admin',
+      st: 'ok',
+      createdAt: new Date().toISOString()
+    });
+  }
   return data;
 }
 
-const db = loadDb();
-const save = () => fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
-
-if (!db.users.some(u => u.role === 'admin')) {
-  db.users.push({
-    id: 'admin1',
-    name: 'Admin',
-    phone: process.env.ADMIN_PHONE || 'admin',
-    village: 'Headquarters',
-    pw: bcrypt.hashSync(process.env.ADMIN_PASS || 'admin123', 8),
-    role: 'admin',
-    st: 'ok',
-    createdAt: new Date().toISOString()
-  });
+function loadLocalDb() {
+  let raw = {};
+  if (fs.existsSync(DB_FILE)) {
+    try {
+      raw = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+    } catch (err) {
+      console.error('Failed to parse db.json, using defaults:', err.message);
+    }
+  }
+  return normalizeDb(raw);
 }
-save();
+
+let db = loadLocalDb();
+try { fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2)); } catch (e) {}
+
+async function syncFromRemote() {
+  if (!HAS_REMOTE_DB) return;
+  try {
+    const res = await fetch(`${KV_URL}/get/${encodeURIComponent(KV_KEY)}`, {
+      headers: { Authorization: `Bearer ${KV_TOKEN}` }
+    });
+    if (!res.ok) return;
+    const payload = await res.json();
+    if (payload && payload.result) {
+      const parsed = typeof payload.result === 'string' ? JSON.parse(payload.result) : payload.result;
+      db = normalizeDb(parsed);
+    } else {
+      await save();
+    }
+  } catch (err) {
+    console.error('Remote DB sync failed:', err.message);
+  }
+}
+
+async function save() {
+  const json = JSON.stringify(db, null, 2);
+  try { fs.writeFileSync(DB_FILE, json); } catch (e) {}
+  if (HAS_REMOTE_DB) {
+    const res = await fetch(`${KV_URL}/set/${encodeURIComponent(KV_KEY)}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${KV_TOKEN}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(json)
+    });
+    if (!res.ok) {
+      const txt = await res.text().catch(() => '');
+      throw new Error('Remote DB save failed: ' + txt);
+    }
+  }
+}
 
 const upload = multer({
-  storage: multer.diskStorage({
-    destination: UPLOAD_DIR,
-    filename: (req, file, cb) => {
-      const ext = path.extname(file.originalname).toLowerCase().replace(/[^.a-z0-9]/g, '');
-      cb(null, `${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext || '.jpg'}`);
-    }
-  }),
-  limits: { fileSize: 8 * 1024 * 1024 },
+  storage: IS_VERCEL && HAS_REMOTE_DB
+    ? multer.memoryStorage()
+    : multer.diskStorage({
+        destination: UPLOAD_DIR,
+        filename: (req, file, cb) => {
+          const ext = path.extname(file.originalname).toLowerCase().replace(/[^.a-z0-9]/g, '');
+          cb(null, `${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext || '.jpg'}`);
+        }
+      }),
+  limits: { fileSize: IS_VERCEL && HAS_REMOTE_DB ? 1500 * 1024 : 8 * 1024 * 1024 },
   fileFilter: (req, file, cb) => cb(null, /^image\//.test(file.mimetype))
 });
+
+function fileToPhotoUrl(file) {
+  if (!file) return '';
+  if (file.buffer) {
+    return `data:${file.mimetype || 'image/jpeg'};base64,${file.buffer.toString('base64')}`;
+  }
+  return '/uploads/' + file.filename;
+}
 
 const app = express();
 app.use(express.json({ limit: '2mb' }));
 app.use('/uploads', express.static(UPLOAD_DIR));
 app.use(express.static(path.join(__dirname, 'public')));
+
+// Hydrate from remote KV/Upstash on API calls if configured
+app.use('/api', async (req, res, next) => {
+  await syncFromRemote();
+  next();
+});
 
 const pubUser = u => ({
   id: u.id,
@@ -172,7 +240,7 @@ function processDemoPayment({ amount, method }) {
 }
 
 // ---------------- Auth & Profile Routes ----------------
-app.post('/api/register', (req, res) => {
+app.post('/api/register', async (req, res) => {
   const { name, phone, village, pw } = req.body || {};
   const cleanPhone = String(phone || '').trim();
   if (!name || !cleanPhone || !pw || String(pw).length < 4) {
@@ -192,7 +260,7 @@ app.post('/api/register', (req, res) => {
     st: 'pending',
     createdAt: new Date().toISOString()
   });
-  save();
+  await save();
   res.json({ ok: 1 });
 });
 
@@ -223,7 +291,7 @@ app.get('/api/me', auth, (req, res) => {
   res.json({ u: pubUser(req.u) });
 });
 
-app.put('/api/me', auth, upload.single('photo'), (req, res) => {
+app.put('/api/me', auth, upload.single('photo'), async (req, res) => {
   const { name, village, oldPw, newPw } = req.body || {};
   if (name && String(name).trim()) {
     req.u.name = String(name).trim().slice(0, 80);
@@ -233,7 +301,7 @@ app.put('/api/me', auth, upload.single('photo'), (req, res) => {
   }
   if (req.file) {
     removeUploadedFile(req.u.photo);
-    req.u.photo = '/uploads/' + req.file.filename;
+    req.u.photo = fileToPhotoUrl(req.file);
   }
   if (newPw) {
     if (String(newPw).length < 4) {
@@ -244,7 +312,7 @@ app.put('/api/me', auth, upload.single('photo'), (req, res) => {
     }
     req.u.pw = bcrypt.hashSync(String(newPw), 8);
   }
-  save();
+  await save();
   res.json({ u: pubUser(req.u) });
 });
 
@@ -265,11 +333,12 @@ app.get('/api/settings', (req, res) => {
     marquee: db.settings.marquee,
     contact: db.settings.contact,
     address: db.settings.address,
-    demoMode: true
+    demoMode: true,
+    ephemeral: IS_VERCEL && !HAS_REMOTE_DB
   });
 });
 
-app.put('/api/settings', auth, adminOnly, (req, res) => {
+app.put('/api/settings', auth, adminOnly, async (req, res) => {
   const body = req.body || {};
   if (Array.isArray(body.names)) {
     db.settings.names = [0, 1, 2].map(i => String(body.names[i] || '').trim().slice(0, 60));
@@ -281,7 +350,7 @@ app.put('/api/settings', auth, adminOnly, (req, res) => {
   if (body.marquee !== undefined) db.settings.marquee = String(body.marquee).trim().slice(0, 400);
   if (body.contact !== undefined) db.settings.contact = String(body.contact).trim().slice(0, 160);
   if (body.address !== undefined) db.settings.address = String(body.address).trim().slice(0, 160);
-  save();
+  await save();
   res.json({ ok: 1, settings: db.settings });
 });
 
@@ -299,10 +368,10 @@ app.post(
     return res.status(403).json({ e: 'అడ్మిన్ మాత్రమే ఈ విభాగంలో చేర్చగలరు' });
   },
   upload.single('photo'),
-  (req, res) => {
+  async (req, res) => {
     const k = req.params.k;
     const item = sanitizeBody(req.body);
-    if (req.file) item.photo = '/uploads/' + req.file.filename;
+    if (req.file) item.photo = fileToPhotoUrl(req.file);
     item.id = genId();
     item.by = req.u.id;
     item.createdAt = new Date().toISOString();
@@ -329,12 +398,12 @@ app.post(
 
     db.items[k] = db.items[k] || [];
     db.items[k].push(item);
-    save();
+    await save();
     res.json(item);
   }
 );
 
-app.post('/api/gallery/bulk', auth, adminOnly, upload.array('photos', 30), (req, res) => {
+app.post('/api/gallery/bulk', auth, adminOnly, upload.array('photos', 30), async (req, res) => {
   const files = req.files || [];
   if (!files.length) return res.status(400).json({ e: 'కనీసం ఒక ఫోటో ఎంచుకోండి' });
   const album = String((req.body || {}).album || 'సాధారణ').trim().slice(0, 80);
@@ -345,7 +414,7 @@ app.post('/api/gallery/bulk', auth, adminOnly, upload.array('photos', 30), (req,
       id: genId(),
       album,
       caption,
-      photo: '/uploads/' + f.filename,
+      photo: fileToPhotoUrl(f),
       date: new Date().toLocaleDateString('en-IN'),
       by: req.u.id,
       createdAt: new Date().toISOString()
@@ -353,11 +422,11 @@ app.post('/api/gallery/bulk', auth, adminOnly, upload.array('photos', 30), (req,
     db.items.gallery.push(entry);
     return entry;
   });
-  save();
+  await save();
   res.json({ ok: 1, count: added.length, items: added });
 });
 
-app.put('/api/items/:k/:id', auth, validKey, upload.single('photo'), (req, res) => {
+app.put('/api/items/:k/:id', auth, validKey, upload.single('photo'), async (req, res) => {
   const k = req.params.k;
   const arr = db.items[k] || [];
   const idx = arr.findIndex(x => x.id === req.params.id);
@@ -372,19 +441,18 @@ app.put('/api/items/:k/:id', auth, validKey, upload.single('photo'), (req, res) 
   const updates = sanitizeBody(req.body);
   if (req.file) {
     removeUploadedFile(existing.photo);
-    updates.photo = '/uploads/' + req.file.filename;
+    updates.photo = fileToPhotoUrl(req.file);
   }
-  // Preserve protected payment fields
   if (PAY_KEYS.includes(k)) {
     delete updates.txn;
     delete updates.status;
   }
   arr[idx] = { ...existing, ...updates, updatedAt: new Date().toISOString() };
-  save();
+  await save();
   res.json(arr[idx]);
 });
 
-app.delete('/api/items/:k/:id', auth, validKey, (req, res) => {
+app.delete('/api/items/:k/:id', auth, validKey, async (req, res) => {
   const k = req.params.k;
   const arr = db.items[k] || [];
   const idx = arr.findIndex(x => x.id === req.params.id);
@@ -398,7 +466,7 @@ app.delete('/api/items/:k/:id', auth, validKey, (req, res) => {
 
   removeUploadedFile(existing.photo);
   arr.splice(idx, 1);
-  save();
+  await save();
   res.json({ ok: 1 });
 });
 
@@ -409,7 +477,7 @@ app.get('/api/chapters/:k', auth, (req, res) => {
   res.json(db.chapters[k] || []);
 });
 
-app.post('/api/chapters/:k', auth, adminOnly, (req, res) => {
+app.post('/api/chapters/:k', auth, adminOnly, async (req, res) => {
   const k = req.params.k;
   if (!TEXT_KEYS.includes(k)) return res.status(404).json({ e: 'not found' });
   const { title, body } = req.body || {};
@@ -421,11 +489,11 @@ app.post('/api/chapters/:k', auth, adminOnly, (req, res) => {
   };
   db.chapters[k] = db.chapters[k] || [];
   db.chapters[k].push(chapter);
-  save();
+  await save();
   res.json(chapter);
 });
 
-app.put('/api/chapters/:k/:id', auth, adminOnly, (req, res) => {
+app.put('/api/chapters/:k/:id', auth, adminOnly, async (req, res) => {
   const k = req.params.k;
   if (!TEXT_KEYS.includes(k)) return res.status(404).json({ e: 'not found' });
   const arr = db.chapters[k] || [];
@@ -434,15 +502,15 @@ app.put('/api/chapters/:k/:id', auth, adminOnly, (req, res) => {
   const { title, body } = req.body || {};
   if (title !== undefined) ch.title = String(title).trim().slice(0, 200);
   if (body !== undefined) ch.body = String(body).trim().slice(0, 50000);
-  save();
+  await save();
   res.json(ch);
 });
 
-app.delete('/api/chapters/:k/:id', auth, adminOnly, (req, res) => {
+app.delete('/api/chapters/:k/:id', auth, adminOnly, async (req, res) => {
   const k = req.params.k;
   if (!TEXT_KEYS.includes(k)) return res.status(404).json({ e: 'not found' });
   db.chapters[k] = (db.chapters[k] || []).filter(c => c.id !== req.params.id);
-  save();
+  await save();
   res.json({ ok: 1 });
 });
 
@@ -461,7 +529,6 @@ app.get('/api/bylaw/download', auth, (req, res) => {
   res.send('\uFEFF' + content);
 });
 
-// Backward-compatible text endpoints
 app.get('/api/text/:k', auth, (req, res) => {
   const k = req.params.k;
   if (!TEXT_KEYS.includes(k)) return res.status(404).json({ e: 'not found' });
@@ -469,11 +536,11 @@ app.get('/api/text/:k', auth, (req, res) => {
   res.json({ text: joined || db.text[k] || '' });
 });
 
-app.put('/api/text/:k', auth, adminOnly, (req, res) => {
+app.put('/api/text/:k', auth, adminOnly, async (req, res) => {
   const k = req.params.k;
   if (!TEXT_KEYS.includes(k)) return res.status(404).json({ e: 'not found' });
   db.text[k] = String((req.body || {}).text || '').slice(0, 200000);
-  save();
+  await save();
   res.json({ ok: 1 });
 });
 
@@ -482,15 +549,15 @@ app.get('/api/users', auth, adminOnly, (req, res) => {
   res.json(db.users.map(pubUser));
 });
 
-app.post('/api/users/:id/approve', auth, adminOnly, (req, res) => {
+app.post('/api/users/:id/approve', auth, adminOnly, async (req, res) => {
   const u = db.users.find(x => x.id === req.params.id);
   if (!u) return res.status(404).json({ e: 'సభ్యుడు కనుగొనబడలేదు' });
   u.st = 'ok';
-  save();
+  await save();
   res.json({ ok: 1 });
 });
 
-app.post('/api/users/:id/status', auth, adminOnly, (req, res) => {
+app.post('/api/users/:id/status', auth, adminOnly, async (req, res) => {
   const u = db.users.find(x => x.id === req.params.id);
   if (!u) return res.status(404).json({ e: 'సభ్యుడు కనుగొనబడలేదు' });
   if (u.id === req.u.id) return res.status(400).json({ e: 'మీ స్వంత ఖాతా స్థితిని మార్చలేరు' });
@@ -499,11 +566,11 @@ app.post('/api/users/:id/status', auth, adminOnly, (req, res) => {
     return res.status(400).json({ e: 'చెల్లని స్థితి' });
   }
   u.st = st;
-  save();
+  await save();
   res.json({ ok: 1, u: pubUser(u) });
 });
 
-app.post('/api/users/:id/role', auth, adminOnly, (req, res) => {
+app.post('/api/users/:id/role', auth, adminOnly, async (req, res) => {
   const u = db.users.find(x => x.id === req.params.id);
   if (!u) return res.status(404).json({ e: 'సభ్యుడు కనుగొనబడలేదు' });
   const role = String((req.body || {}).role || '');
@@ -512,21 +579,21 @@ app.post('/api/users/:id/role', auth, adminOnly, (req, res) => {
     return res.status(400).json({ e: 'మీ స్వంత అడ్మిన్ పాత్రను తొలగించలేరు' });
   }
   u.role = role;
-  save();
+  await save();
   res.json({ ok: 1, u: pubUser(u) });
 });
 
-app.post('/api/users/:id/reset-password', auth, adminOnly, (req, res) => {
+app.post('/api/users/:id/reset-password', auth, adminOnly, async (req, res) => {
   const u = db.users.find(x => x.id === req.params.id);
   if (!u) return res.status(404).json({ e: 'సభ్యుడు కనుగొనబడలేదు' });
   const pw = String((req.body || {}).pw || '');
   if (pw.length < 4) return res.status(400).json({ e: 'పాస్‌వర్డ్ కనీసం 4 అక్షరాలు ఉండాలి' });
   u.pw = bcrypt.hashSync(pw, 8);
-  save();
+  await save();
   res.json({ ok: 1 });
 });
 
-app.delete('/api/users/:id', auth, adminOnly, (req, res) => {
+app.delete('/api/users/:id', auth, adminOnly, async (req, res) => {
   const u = db.users.find(x => x.id === req.params.id);
   if (!u) return res.status(404).json({ e: 'సభ్యుడు కనుగొనబడలేదు' });
   if (u.id === req.u.id) return res.status(400).json({ e: 'మీ స్వంత ఖాతాను తొలగించలేరు' });
@@ -535,7 +602,7 @@ app.delete('/api/users/:id', auth, adminOnly, (req, res) => {
   }
   removeUploadedFile(u.photo);
   db.users = db.users.filter(x => x.id !== req.params.id);
-  save();
+  await save();
   res.json({ ok: 1 });
 });
 
@@ -550,6 +617,7 @@ app.get('/api/admin/dashboard', auth, adminOnly, (req, res) => {
   const totalIn = memberTotal + insureTotal + donateTotal + manualIn;
 
   res.json({
+    ephemeral: IS_VERCEL && !HAS_REMOTE_DB,
     usersTotal: db.users.length,
     usersOk: db.users.filter(u => u.st === 'ok').length,
     usersPending: db.users.filter(u => u.st === 'pending').length,

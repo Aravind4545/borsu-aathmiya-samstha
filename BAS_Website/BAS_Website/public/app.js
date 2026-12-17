@@ -1455,7 +1455,14 @@ function exportFinanceCSV() {
 
 // ---------------- Admin Panel ----------------
 async function adminView() {
-  const [dash, users] = await Promise.all([api('/admin/dashboard'), api('/users')]);
+  const [dash, usersRaw, memberApps] = await Promise.all([
+    api('/admin/dashboard'),
+    api('/users'),
+    api('/items/member')
+  ]);
+
+  const order = { pending: 0, ok: 1, blocked: 2, rejected: 3 };
+  const users = usersRaw.slice().sort((a, b) => (order[a.st] ?? 9) - (order[b.st] ?? 9));
 
   const statusBadge = st => {
     if (st === 'ok') return '<span class="badge ok">✅ ఆమోదించబడింది</span>';
@@ -1466,11 +1473,16 @@ async function adminView() {
 
   return `
     <div class="card">
-      <h2>⚙️ అడ్మిన్ ప్యానెల్ (Admin Dashboard)</h2>
+      <h2>⚙️ అడ్మిన్ ప్యానెల్ (Admin Dashboard) <button class="b s n" onclick="render()">🔄 రిఫ్రెష్</button></h2>
+      ${dash.ephemeral ? `
+        <div class="note" style="background:#fee2e2;color:#991b1b;border-color:#fca5a5">
+          ⚠️ <b>Vercel తాత్కాలిక స్టోరేజ్ హెచ్చరిక:</b> ప్రస్తుతం డేటాబేస్ సెటప్ చేయబడలేదు (<code>/tmp</code> తాత్కాలిక మోడ్). Vercel లో కొత్త సభ్యుల నమోదులు శాశ్వతంగా నిల్వ ఉండటానికి, Vercel ప్రాజెక్ట్ Environment Variables లో <b>Upstash Redis / Vercel KV</b> (<code>KV_REST_API_URL</code> &amp; <code>KV_REST_API_TOKEN</code>) జతచేయండి లేదా Render/Railway లో హోస్ట్ చేయండి.
+        </div>` : ''}
       <div class="st">
         <div>మొత్తం యూజర్లు<strong>${dash.usersTotal}</strong></div>
         <div>ఆమోదం పెండింగ్<strong style="color:#b45309">${dash.usersPending}</strong></div>
         <div>కుటుంబ సభ్యులు<strong>${dash.familyCount}</strong></div>
+        <div>సభ్యత్వ దరఖాస్తులు<strong>${dash.memberCount}</strong></div>
         <div>పెళ్లి సంబంధాలు<strong>${dash.biodataCount}</strong></div>
         <div>డోనేషన్స్ మొత్తం<strong>₹${dash.donateTotal.toLocaleString('en-IN')}</strong></div>
         <div>ఇన్సూరెన్స్ (${dash.insureCount})<strong>₹${dash.insureTotal.toLocaleString('en-IN')}</strong></div>
@@ -1508,6 +1520,26 @@ async function adminView() {
             </tr>`).join('')}
         </table>
       </div>
+    </div>
+
+    <div class="card">
+      <h2>🪪 సభ్యత్వ దరఖాస్తులు & చెల్లింపులు (${memberApps.length})</h2>
+      ${memberApps.length ? `
+        <div class="tw">
+          <table>
+            <tr><th>తేదీ</th><th>పేరు</th><th>ఫోన్ / గ్రామం</th><th>ప్లాన్</th><th>మొత్తం</th><th>Txn ID</th><th>చర్య</th></tr>
+            ${memberApps.slice().reverse().map(m => `
+              <tr>
+                <td>${esc(m.date || '-')}</td>
+                <td><b>${esc(m.name)}</b></td>
+                <td>${esc(m.phone || '-')} ${m.village ? '• ' + esc(m.village) : ''}</td>
+                <td>${esc(m.planLabel || '-')}</td>
+                <td><b>₹${esc(m.amount || 0)}</b></td>
+                <td><span class="badge demo">${esc(m.status || 'DEMO')}</span> ${esc(m.txn || '')}</td>
+                <td><button class="b r" onclick="delItem('member','${esc(m.id)}')">🗑️</button></td>
+              </tr>`).join('')}
+          </table>
+        </div>` : '<p>ఇంకా సభ్యత్వ దరఖాస్తులు లేవు.</p>'}
     </div>
 
     <div class="card">
