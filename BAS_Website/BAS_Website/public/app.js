@@ -144,6 +144,7 @@ function renderNav(activeHash) {
     nav.innerHTML = `
       <a class="${activeHash === 'home' ? 'active' : ''}" onclick="go('home')">🏠 హోమ్</a>
       <a class="${activeHash === 'login' ? 'active' : ''}" onclick="go('login')">🔐 లాగిన్ / నమోదు</a>
+      <button class="nav-btn" onclick="replayIntro()" title="శ్రీ వినాయక దర్శనం">🪔 దర్శనం</button>
       <button class="nav-btn" onclick="toggleTheme()" title="థీమ్ మార్చు">🌓 థీమ్</button>`;
     return;
   }
@@ -153,6 +154,7 @@ function renderNav(activeHash) {
     ${isAdmin() ? `<a class="${activeHash === 'admin' ? 'active' : ''}" onclick="go('admin')">⚙️ అడ్మిన్ ప్యానెల్</a>` : ''}
     <span class="role-pill ${isAdmin() ? 'admin' : ''}">${isAdmin() ? 'అడ్మిన్' : 'కుటుంబ సభ్యుడు'}</span>
     <a onclick="logout()">🚪 లాగౌట్</a>
+    <button class="nav-btn" onclick="replayIntro()" title="శ్రీ వినాయక దర్శనం">🪔</button>
     <button class="nav-btn" onclick="toggleTheme()" title="థీమ్ మార్చు">🌓</button>`;
 }
 
@@ -1622,7 +1624,139 @@ function filterTable(tableId, query) {
   });
 }
 
-// ---------------- Intro Animation & Boot ----------------
+// ---------------- Interactive Vinayaka Intro Animation & Boot ----------------
+const BLESSINGS = [
+  '🙏 ఓం గం గణపతయే నమః • మీ కుటుంబానికి శుభం కలుగుగాక!',
+  '✨ విఘ్నేశ్వరుని కృపతో సకల కార్యాలు విజయవంతమవుతాయి!',
+  '🌸 సమిష్టిగా ముందుకు — బొర్సు కుటుంబాలందరికీ ఆశీర్వాదాలు!',
+  '🪔 శ్రీ మహాగణాధిపతి ఆశీస్సులు ఎల్లప్పుడూ మీతో ఉండుగాక!'
+];
+let INTRO_TIMER = null;
+let BLESS_IDX = 0;
+
+function extendIntroTimer(ms = 10000) {
+  if (INTRO_TIMER) clearTimeout(INTRO_TIMER);
+  INTRO_TIMER = setTimeout(closeIntroScreen, ms);
+}
+
+function closeIntroScreen() {
+  const el = $('intro');
+  if (!el) return;
+  if (INTRO_TIMER) clearTimeout(INTRO_TIMER);
+  el.style.opacity = '0';
+  el.style.pointerEvents = 'none';
+  setTimeout(() => el.remove(), 850);
+  try { sessionStorage.bas_intro = '1'; } catch (e) {}
+}
+
+function playBellChime() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const now = ctx.currentTime;
+    [880, 1320, 1760].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.08 / (i + 1), now);
+      gain.gain.exponentialRampToValueAtTime(0.0005, now + 1.4);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 1.45);
+    });
+  } catch (e) {}
+}
+
+function spawnBurst(cx, cy, count = 14) {
+  const icons = ['🌸', '🌼', '🌺', '✨', '🪷', '🪔'];
+  for (let i = 0; i < count; i++) {
+    const sp = document.createElement('span');
+    sp.className = 'burst-pt';
+    sp.textContent = icons[i % icons.length];
+    const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+    const dist = 65 + Math.random() * 95;
+    sp.style.left = cx + 'px';
+    sp.style.top = cy + 'px';
+    sp.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
+    sp.style.setProperty('--dy', `${Math.sin(angle) * dist}px`);
+    document.body.appendChild(sp);
+    setTimeout(() => sp.remove(), 1050);
+  }
+}
+
+function blessVinayaka(ev) {
+  extendIntroTimer(12000);
+  playBellChime();
+  const frame = $('vinayaka_frame');
+  if (frame) {
+    frame.classList.add('blessed');
+    setTimeout(() => frame.classList.remove('blessed'), 900);
+    const ring = document.createElement('div');
+    ring.className = 'ripple-ring';
+    frame.appendChild(ring);
+    setTimeout(() => ring.remove(), 950);
+
+    const rect = frame.getBoundingClientRect();
+    const cx = ev && ev.clientX ? ev.clientX : rect.left + rect.width / 2;
+    const cy = ev && ev.clientY ? ev.clientY : rect.top + rect.height / 2;
+    spawnBurst(cx, cy, 16);
+  }
+  const msg = $('blessing-msg');
+  if (msg) {
+    msg.textContent = BLESSINGS[BLESS_IDX % BLESSINGS.length];
+    BLESS_IDX++;
+  }
+}
+
+function ringBell() {
+  extendIntroTimer(10000);
+  playBellChime();
+  const b = $('intro_bell');
+  if (b) {
+    b.classList.remove('ringing');
+    void b.offsetWidth;
+    b.classList.add('ringing');
+    const r = b.getBoundingClientRect();
+    spawnBurst(r.left + r.width / 2, r.top + r.height / 2, 10);
+  }
+}
+
+function triggerAarti() {
+  extendIntroTimer(12000);
+  playBellChime();
+  const st = $('vinayaka_stage');
+  if (st) {
+    st.classList.add('aarti-on');
+    setTimeout(() => st.classList.remove('aarti-on'), 7200);
+  }
+  const msg = $('blessing-msg');
+  if (msg) msg.textContent = '🪔 శ్రీ వినాయకునికి మంగళ హారతి సమర్పించబడింది • శుభం భవతు!';
+}
+
+function showerFlowers(count = 28) {
+  extendIntroTimer(10000);
+  const pts = $('pts');
+  if (!pts) return;
+  for (let i = 0; i < count; i++) {
+    const sp = document.createElement('span');
+    sp.className = 'pt';
+    sp.textContent = ['🌸', '🌼', '🌺', '🪷', '✨'][i % 5];
+    sp.style.cssText = `left:${Math.random() * 100}%;font-size:${18 + Math.random() * 18}px;animation-duration:${2.6 + Math.random() * 2.4}s;animation-delay:${Math.random() * 0.8}s`;
+    pts.appendChild(sp);
+    setTimeout(() => sp.remove(), 5500);
+  }
+  const msg = $('blessing-msg');
+  if (msg) msg.textContent = '🌸 శ్రీ గణేశునికి పుష్పాంజలి సమర్పించబడింది!';
+}
+
+function replayIntro() {
+  try { sessionStorage.removeItem('bas_intro'); } catch (e) {}
+  location.reload();
+}
+
 (function initIntro() {
   try {
     if (sessionStorage.bas_intro) {
@@ -1630,23 +1764,29 @@ function filterTable(tableId, query) {
       return;
     }
   } catch (e) {}
-  const pts = $('pts');
-  for (let i = 0; i < 30; i++) {
-    const sp = document.createElement('span');
-    sp.className = 'pt';
-    sp.textContent = ['🌸', '🌼', '🪔', '✨'][i % 4];
-    sp.style.cssText = `left:${Math.random() * 100}%;font-size:${16 + Math.random() * 18}px;animation-duration:${3.5 + Math.random() * 3}s;animation-delay:${Math.random() * 2}s`;
-    pts.appendChild(sp);
+
+  showerFlowers(26);
+  const msg = $('blessing-msg');
+  if (msg) msg.textContent = '✨ వినాయకునిపై టచ్ చేసి ఆశీర్వాదం పొందండి ✨';
+
+  // 3D interactive tilt following cursor / touch
+  const introEl = $('intro');
+  const frame = $('vinayaka_frame');
+  if (introEl && frame) {
+    const tilt = (x, y) => {
+      const rx = ((y / window.innerHeight) - 0.5) * -18;
+      const ry = ((x / window.innerWidth) - 0.5) * 18;
+      frame.style.transform = `rotateX(${rx.toFixed(1)}deg) rotateY(${ry.toFixed(1)}deg)`;
+    };
+    introEl.addEventListener('mousemove', e => tilt(e.clientX, e.clientY));
+    introEl.addEventListener('touchmove', e => {
+      if (e.touches && e.touches[0]) tilt(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    introEl.addEventListener('mouseleave', () => { frame.style.transform = ''; });
   }
-  const closeIntro = () => {
-    const el = $('intro');
-    if (!el) return;
-    el.style.opacity = '0';
-    setTimeout(() => el.remove(), 900);
-    try { sessionStorage.bas_intro = '1'; } catch (e) {}
-  };
-  $('skip').onclick = closeIntro;
-  setTimeout(closeIntro, 5000);
+
+  $('skip').onclick = closeIntroScreen;
+  extendIntroTimer(6000);
 })();
 
 window.addEventListener('hashchange', render);
