@@ -8,12 +8,23 @@ const Redis = require('ioredis');
 const { DEFAULT_CHAPTERS, DEFAULT_SETTINGS, SEED_USERS, SEED_ITEMS } = require('./seed');
 const SEED_PW_HASH = bcrypt.hashSync('member123', 8);
 
+const findEnv = (...names) => {
+  for (const n of names) {
+    if (process.env[n]) return process.env[n];
+  }
+  for (const n of names) {
+    const k = Object.keys(process.env).find(key => key.endsWith('_' + n) && process.env[key]);
+    if (k) return process.env[k];
+  }
+  return '';
+};
+
 const SECRET = process.env.JWT_SECRET || 'change-this-secret';
 const PORT = process.env.PORT || 3000;
 const IS_VERCEL = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
-const KV_URL = (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, '');
-const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
-const REDIS_URL = process.env.REDIS_URL || process.env.STORAGE_REDIS_URL || process.env.KV_URL || '';
+const KV_URL = findEnv('KV_REST_API_URL', 'UPSTASH_REDIS_REST_URL').replace(/\/+$/, '');
+const KV_TOKEN = findEnv('KV_REST_API_TOKEN', 'UPSTASH_REDIS_REST_TOKEN');
+const REDIS_URL = findEnv('REDIS_URL', 'STORAGE_REDIS_URL', 'KV_URL');
 const HAS_KV_REST = Boolean(KV_URL && KV_TOKEN);
 const HAS_REMOTE_DB = Boolean(HAS_KV_REST || REDIS_URL);
 const KV_KEY = process.env.BAS_DB_KEY || 'bas_website_db_v1';
@@ -658,8 +669,12 @@ app.get('/api/admin/dashboard', auth, adminOnly, (req, res) => {
   const donateTotal = sum('donate');
   const totalIn = memberTotal + insureTotal + donateTotal + manualIn;
 
+  const dbEnvKeys = Object.keys(process.env).filter(k => /(redis|kv)/i.test(k) && !/secret|token|pass/i.test(k));
+
   res.json({
     ephemeral: IS_VERCEL && !HAS_REMOTE_DB,
+    storageMode: HAS_KV_REST ? 'KV REST' : (REDIS_URL ? 'Redis' : (IS_VERCEL ? 'Ephemeral /tmp' : 'Local JSON')),
+    dbEnvKeys,
     usersTotal: db.users.length,
     usersOk: db.users.filter(u => u.st === 'ok').length,
     usersPending: db.users.filter(u => u.st === 'pending').length,
