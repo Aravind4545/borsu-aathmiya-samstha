@@ -1625,14 +1625,7 @@ function filterTable(tableId, query) {
 }
 
 // ---------------- Interactive Vinayaka Intro Animation & Boot ----------------
-const BLESSINGS = [
-  '🙏 ఓం గం గణపతయే నమః • మీ కుటుంబానికి శుభం కలుగుగాక!',
-  '✨ విఘ్నేశ్వరుని కృపతో సకల కార్యాలు విజయవంతమవుతాయి!',
-  '🌸 సమిష్టిగా ముందుకు — బొర్సు కుటుంబాలందరికీ ఆశీర్వాదాలు!',
-  '🪔 శ్రీ మహాగణాధిపతి ఆశీస్సులు ఎల్లప్పుడూ మీతో ఉండుగాక!'
-];
 let INTRO_TIMER = null;
-let BLESS_IDX = 0;
 
 function extendIntroTimer(ms = 10000) {
   if (INTRO_TIMER) clearTimeout(INTRO_TIMER);
@@ -1704,11 +1697,6 @@ function blessVinayaka(ev) {
     const cy = ev && ev.clientY ? ev.clientY : rect.top + rect.height / 2;
     spawnBurst(cx, cy, 16);
   }
-  const msg = $('blessing-msg');
-  if (msg) {
-    msg.textContent = BLESSINGS[BLESS_IDX % BLESSINGS.length];
-    BLESS_IDX++;
-  }
 }
 
 function ringBell() {
@@ -1732,8 +1720,6 @@ function triggerAarti() {
     st.classList.add('aarti-on');
     setTimeout(() => st.classList.remove('aarti-on'), 7200);
   }
-  const msg = $('blessing-msg');
-  if (msg) msg.textContent = '🪔 శ్రీ వినాయకునికి మంగళ హారతి సమర్పించబడింది • శుభం భవతు!';
 }
 
 function showerFlowers(count = 28) {
@@ -1748,8 +1734,6 @@ function showerFlowers(count = 28) {
     pts.appendChild(sp);
     setTimeout(() => sp.remove(), 5500);
   }
-  const msg = $('blessing-msg');
-  if (msg) msg.textContent = '🌸 శ్రీ గణేశునికి పుష్పాంజలి సమర్పించబడింది!';
 }
 
 function replayIntro() {
@@ -1766,8 +1750,6 @@ function replayIntro() {
   } catch (e) {}
 
   showerFlowers(26);
-  const msg = $('blessing-msg');
-  if (msg) msg.textContent = '✨ వినాయకునిపై టచ్ చేసి ఆశీర్వాదం పొందండి ✨';
 
   // 3D interactive tilt following cursor / touch
   const introEl = $('intro');
