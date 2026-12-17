@@ -1474,10 +1474,6 @@ async function adminView() {
   return `
     <div class="card">
       <h2>⚙️ అడ్మిన్ ప్యానెల్ (Admin Dashboard) <button class="b s n" onclick="render()">🔄 రిఫ్రెష్</button></h2>
-      ${dash.ephemeral ? `
-        <div class="note" style="background:#fee2e2;color:#991b1b;border-color:#fca5a5">
-          ⚠️ <b>Vercel తాత్కాలిక స్టోరేజ్ హెచ్చరిక:</b> ప్రస్తుతం డేటాబేస్ సెటప్ చేయబడలేదు (<code>/tmp</code> తాత్కాలిక మోడ్). Vercel లో కొత్త సభ్యుల నమోదులు శాశ్వతంగా నిల్వ ఉండటానికి, Vercel ప్రాజెక్ట్ Environment Variables లో <b>Upstash Redis / Vercel KV</b> (<code>KV_REST_API_URL</code> &amp; <code>KV_REST_API_TOKEN</code>) జతచేయండి లేదా Render/Railway లో హోస్ట్ చేయండి.
-        </div>` : ''}
       <div class="st">
         <div>మొత్తం యూజర్లు<strong>${dash.usersTotal}</strong></div>
         <div>ఆమోదం పెండింగ్<strong style="color:#b45309">${dash.usersPending}</strong></div>
@@ -1508,10 +1504,10 @@ async function adminView() {
               <td>${statusBadge(u.st)}</td>
               <td style="white-space:nowrap">
                 ${u.id !== U.id ? `
-                  ${u.st !== 'ok' ? `<button class="b g s" onclick="setUserStatus('${esc(u.id)}','ok')">✅ ఆమోదించు</button> ` : ''}
-                  ${u.st === 'pending' ? `<button class="b w" onclick="setUserStatus('${esc(u.id)}','rejected')">❌ తిరస్కరించు</button> ` : ''}
-                  ${u.st === 'ok' ? `<button class="b w" onclick="setUserStatus('${esc(u.id)}','blocked')">🚫 బ్లాక్</button> ` : ''}
-                  ${u.st === 'blocked' ? `<button class="b g s" onclick="setUserStatus('${esc(u.id)}','ok')">🔓 అన్‌బ్లాక్</button> ` : ''}
+                  ${u.st !== 'ok' ? `<button class="b g s" onclick="setUserStatus('${esc(u.id)}','ok',this)">✅ ఆమోదించు</button> ` : ''}
+                  ${u.st === 'pending' ? `<button class="b w" onclick="setUserStatus('${esc(u.id)}','rejected',this)">❌ తిరస్కరించు</button> ` : ''}
+                  ${u.st === 'ok' ? `<button class="b w" onclick="setUserStatus('${esc(u.id)}','blocked',this)">🚫 బ్లాక్</button> ` : ''}
+                  ${u.st === 'blocked' ? `<button class="b g s" onclick="setUserStatus('${esc(u.id)}','ok',this)">🔓 అన్‌బ్లాక్</button> ` : ''}
                   <button class="b o s" onclick="toggleUserRole('${esc(u.id)}','${u.role === 'admin' ? 'member' : 'admin'}')">${u.role === 'admin' ? '👤 సభ్యుడిగా' : '⭐ అడ్మిన్‌గా'}</button>
                   <button class="b n s" onclick="resetUserPw('${esc(u.id)}')">🔑 పాస్‌వర్డ్</button>
                   <button class="b r" onclick="delUser('${esc(u.id)}')">🗑️</button>
@@ -1566,8 +1562,15 @@ async function adminView() {
     </div>`;
 }
 
-async function setUserStatus(id, st) {
-  try { await api(`/users/${id}/status`, { method: 'POST', json: { st } }); render(); } catch (e) { errAlert(e); }
+async function setUserStatus(id, st, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    await api(`/users/${id}/status`, { method: 'POST', json: { st } });
+    await render();
+  } catch (e) {
+    if (btn) btn.disabled = false;
+    errAlert(e);
+  }
 }
 
 async function toggleUserRole(id, role) {
