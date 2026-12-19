@@ -57,13 +57,84 @@ let SETTINGS = {
   roles: ['ప్రెసిడెంట్', 'సెక్రటరీ', 'వెబ్‌సైట్ డిజైన్ డైరెక్షన్, కడియపులంక'],
   marquee: '',
   contact: '',
-  address: ''
+  address: '',
+  socials: {
+    whatsapp: 'https://wa.me/919000000000',
+    youtube: 'https://www.youtube.com/',
+    facebook: 'https://www.facebook.com/',
+    instagram: 'https://www.instagram.com/'
+  }
 };
 let PAY_DRAFT = null;
 let TREE_STATE = { zoom: 1, collapsed: {}, highlightId: '' };
 let GALLERY_STATE = { album: 'ALL', limit: 36, list: [] };
 let READER_STATE = { history: 0, aims: 0, bylaw: 0 };
 let SEE_MORE_SEVALU = false;
+let HOME_MEDIA_TAB = 'events';
+let VIDEO_TIMER = null;
+
+const HOME_EVENTS = [
+  {
+    img: 'assets/event_samstha.jpg',
+    tag: 'వార్షిక సమ్మేళనం',
+    title: 'బొర్సు కుటుంబాల ఆత్మీయ సమ్మేళనం',
+    desc: 'గోదావరి జిల్లాల కుటుంబాల ఐక్యతా వేడుక & పెద్దల ఆశీర్వచనాలు.'
+  },
+  {
+    img: 'assets/event_seva.jpg',
+    tag: 'సేవా కార్యక్రమం',
+    title: 'విద్యా ప్రోత్సాహకాలు & స్కాలర్‌షిప్ పంపిణీ',
+    desc: 'ప్రతిభావంతులైన విద్యార్థులకు పుస్తకాలు మరియు విద్యా సహాయం.'
+  },
+  {
+    img: 'assets/heritage_royal.jpg',
+    tag: 'వంశ వైభవం',
+    title: 'బొర్సు క్షత్రియ వారసత్వ దినోత్సవం',
+    desc: 'విజయనగర సామ్రాజ్య వీరత్వం మరియు పూర్వీకుల స్మరణ.'
+  },
+  {
+    img: 'assets/convention.jpg',
+    tag: 'BAS కన్వెన్షన్',
+    title: 'బొర్సు ఆత్మీయ సంస్థ కన్వెన్షన్',
+    desc: 'రిజిస్ట్రేషన్ నెం. 159/2012 ఆధ్వర్యంలో సాంస్కృతిక మరియు సామాజిక కార్యక్రమాలు.'
+  }
+];
+
+const HOME_VIDEOS = [
+  {
+    thumb: 'assets/event_samstha.jpg',
+    duration: '01:20',
+    title: 'బొర్సు ఆత్మీయ సమ్మేళనం హైలైట్స్',
+    desc: 'కుటుంబాల ఆత్మీయ కలయిక, దీప ప్రజ్వలన మరియు పెద్దల సందేశాలు.',
+    slides: [
+      { img: 'assets/ganesh.jpg', cap: '🙏 శ్రీ గణేశ ప్రార్థనతో వేడుకల శుభారంభం' },
+      { img: 'assets/event_samstha.jpg', cap: '🎉 గోదావరి జిల్లాల బొర్సు కుటుంబాల ఐక్యత' },
+      { img: 'assets/convention.jpg', cap: '🏛️ సమిష్టిగా ముందుకు — BAS కన్వెన్షన్' }
+    ]
+  },
+  {
+    thumb: 'assets/heritage_royal.jpg',
+    duration: '01:45',
+    title: 'బొర్సు వంశ చరిత్ర & క్షత్రియ వీరగాథ',
+    desc: 'సూర్యవంశ మూలాలు, విజయనగర సైనిక వీరత్వం & గోదావరి ఐక్యత్వం.',
+    slides: [
+      { img: 'assets/heritage_royal.jpg', cap: '🦁 బొర్సు అంటే ధైర్యం, బలం మరియు ప్రేమకు మారు పేరు' },
+      { img: 'assets/heritage_royal.jpg', cap: '⚔️ కృష్ణదేవరాయల ఆయుధదలంలో తలపట్టి యుద్ధ విజయం' },
+      { img: 'assets/logo.jpg', cap: '🛡️ గోదావరి జిల్లాల్లో ఒకే గోత్రంతో తరతరాల ఐక్యత' }
+    ]
+  },
+  {
+    thumb: 'assets/event_seva.jpg',
+    duration: '01:10',
+    title: 'విద్యా & సామాజిక సేవా కార్యక్రమాలు',
+    desc: 'విద్యార్థులకు పుస్తకాల పంపిణీ, వైద్య సహాయం మరియు గ్రామ కమిటీల సేవ.',
+    slides: [
+      { img: 'assets/event_seva.jpg', cap: '📚 విద్యార్థులకు స్కాలర్‌షిప్ & పుస్తకాల పంపిణీ' },
+      { img: 'assets/event_samstha.jpg', cap: '🤝 పరస్పర సహకారంతో ముందుకు సాగే బొర్సు కుటుంబాలు' },
+      { img: 'assets/logo.jpg', cap: '💛 బొర్సు ఆత్మీయ సంస్థ — రిజిస్ట్రేషన్ 159/2012' }
+    ]
+  }
+];
 
 try { TOKEN = localStorage.bas_t || ''; } catch (e) {}
 
@@ -117,6 +188,31 @@ function exportCSV(filename, headers, rows) {
   a.remove();
 }
 
+function socialIconsHtml(compact = false) {
+  const s = SETTINGS.socials || {};
+  const wa = s.whatsapp || 'https://wa.me/919000000000';
+  const yt = s.youtube || 'https://www.youtube.com/';
+  const fb = s.facebook || 'https://www.facebook.com/';
+  const ig = s.instagram || 'https://www.instagram.com/';
+  return `
+    <a class="soc-btn soc-wa" href="${esc(wa)}" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp">
+      <svg viewBox="0 0 24 24"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.79 14.08c-.24.68-1.41 1.3-1.95 1.38-.5.07-1.13.1-1.82-.12-.42-.13-.96-.31-1.65-.61-2.91-1.26-4.81-4.18-4.96-4.38-.14-.2-1.18-1.57-1.18-3 0-1.43.75-2.13 1.01-2.42.27-.29.58-.36.77-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2.01.9 2.15.07.15.12.32.02.51-.1.2-.15.32-.29.49-.15.17-.31.38-.44.51-.14.14-.29.3-.13.59.17.29.75 1.24 1.61 2 1.1.98 2.04 1.29 2.33 1.43.29.15.46.12.63-.07.17-.2.73-.85.92-1.14.19-.29.39-.24.66-.15.27.1 1.7.8 1.99.95.29.14.48.22.55.34.07.12.07.69-.17 1.37z"/></svg>
+      ${compact ? '' : 'WhatsApp'}
+    </a>
+    <a class="soc-btn soc-yt" href="${esc(yt)}" target="_blank" rel="noopener noreferrer" aria-label="YouTube">
+      <svg viewBox="0 0 24 24"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>
+      ${compact ? '' : 'YouTube'}
+    </a>
+    <a class="soc-btn soc-fb" href="${esc(fb)}" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
+      <svg viewBox="0 0 24 24"><path d="M22.675 0H1.325C.593 0 0 .593 0 1.325v21.351C0 23.407.593 24 1.325 24H12.82v-9.294H9.692v-3.622h3.128V8.413c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.795.143v3.24l-1.918.001c-1.504 0-1.795.715-1.795 1.763v2.313h3.587l-.467 3.622h-3.12V24h6.116c.73 0 1.323-.593 1.323-1.325V1.325C24 .593 23.407 0 22.675 0z"/></svg>
+      ${compact ? '' : 'Facebook'}
+    </a>
+    <a class="soc-btn soc-ig" href="${esc(ig)}" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
+      <svg viewBox="0 0 24 24"><path d="M12 2.2c3.2 0 3.6 0 4.8.1 1.2.1 1.8.2 2.2.4.6.2 1 .5 1.4.9.4.4.7.8.9 1.4.2.4.4 1.1.4 2.2.1 1.3.1 1.6.1 4.8s0 3.6-.1 4.8c-.1 1.2-.2 1.8-.4 2.2-.2.6-.5 1-.9 1.4-.4.4-.8.7-1.4.9-.4.2-1.1.4-2.2.4-1.3.1-1.6.1-4.8.1s-3.6 0-4.8-.1c-1.2-.1-1.8-.2-2.2-.4a3.7 3.7 0 0 1-1.4-.9 3.7 3.7 0 0 1-.9-1.4c-.2-.4-.4-1.1-.4-2.2-.1-1.3-.1-1.6-.1-4.8s0-3.6.1-4.8c.1-1.2.2-1.8.4-2.2.2-.6.5-1 .9-1.4.4-.4.8-.7 1.4-.9.4-.2 1.1-.4 2.2-.4 1.3-.1 1.6-.1 4.8-.1M12 0C8.7 0 8.3 0 7.1.1 5.8.1 4.9.3 4.1.6c-.8.3-1.5.7-2.2 1.4A6 6 0 0 0 .6 4.1C.3 4.9.1 5.8.1 7.1 0 8.3 0 8.7 0 12s0 3.7.1 4.9c.1 1.3.2 2.2.6 3 .3.8.7 1.5 1.4 2.2.7.7 1.4 1.1 2.2 1.4.8.3 1.7.5 3 .6 1.2.1 1.6.1 4.9.1s3.7 0 4.9-.1c1.3-.1 2.2-.2 3-.6.8-.3 1.5-.7 2.2-1.4.7-.7 1.1-1.4 1.4-2.2.3-.8.5-1.7.6-3 .1-1.2.1-1.6.1-4.9s0-3.7-.1-4.9c-.1-1.3-.2-2.2-.6-3-.3-.8-.7-1.5-1.4-2.2A6 6 0 0 0 19.9.6c-.8-.3-1.7-.5-3-.6C15.7 0 15.3 0 12 0zm0 5.8a6.2 6.2 0 1 0 0 12.4 6.2 6.2 0 0 0 0-12.4zm0 10.2a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.4-11.8a1.4 1.4 0 1 0 0 2.9 1.4 1.4 0 0 0 0-2.9z"/></svg>
+      ${compact ? '' : 'Instagram'}
+    </a>`;
+}
+
 function applySettingsToChrome() {
   const n0 = SETTINGS.names[0] || '';
   const r0 = SETTINGS.roles[0] || '';
@@ -126,6 +222,8 @@ function applySettingsToChrome() {
   $('n1').innerHTML = `${esc(n1)}${r1 ? `<small>${esc(r1)}</small>` : ''}`;
   if (SETTINGS.marquee) $('mq-text').textContent = SETTINGS.marquee;
   $('foot-info').textContent = [SETTINGS.address, SETTINGS.contact].filter(Boolean).join(' • ');
+  const fs = $('foot-socials');
+  if (fs) fs.innerHTML = socialIconsHtml(true);
 }
 
 function toggleTheme() {
@@ -210,6 +308,78 @@ function toggleSevalu() {
     : `మరిన్ని చూడండి (${moreEl.children.length}) ▾`;
 }
 
+function switchHomeMedia(tab) {
+  HOME_MEDIA_TAB = tab;
+  const evBox = $('home_ev_box');
+  const vidBox = $('home_vid_box');
+  const tEv = $('tab_ev');
+  const tVid = $('tab_vid');
+  if (!evBox || !vidBox) return;
+  evBox.style.display = tab === 'events' ? '' : 'none';
+  vidBox.style.display = tab === 'videos' ? '' : 'none';
+  if (tEv) tEv.classList.toggle('active', tab === 'events');
+  if (tVid) tVid.classList.toggle('active', tab === 'videos');
+}
+
+function previewHomeEvent(idx) {
+  const ev = HOME_EVENTS[idx];
+  if (!ev) return;
+  openMd(`
+    <div style="text-align:center">
+      <img class="lb-img" src="${esc(ev.img)}" alt="${esc(ev.title)}">
+      <h3 style="margin:10px 0 4px">${esc(ev.title)}</h3>
+      <p style="margin:0 0 12px;color:var(--muted)">${esc(ev.desc)}</p>
+      <div style="display:flex;gap:8px;justify-content:center">
+        <button class="b" onclick="closeMd();tapTile('gallery')">🖼️ పూర్తి గ్యాలరీ</button>
+        <button class="b ghost" onclick="closeMd()">మూసివేయి</button>
+      </div>
+    </div>`, true);
+}
+
+function playHomeVideo(idx) {
+  const v = HOME_VIDEOS[idx];
+  if (!v) return;
+  if (VIDEO_TIMER) clearInterval(VIDEO_TIMER);
+  let sIdx = 0;
+
+  const renderSlide = () => {
+    const sl = v.slides[sIdx % v.slides.length];
+    const imgEl = $('vid_slide_img');
+    const capEl = $('vid_slide_cap');
+    const progEl = $('vid_prog');
+    if (imgEl) imgEl.src = sl.img;
+    if (capEl) capEl.textContent = sl.cap;
+    if (progEl) progEl.textContent = `${(sIdx % v.slides.length) + 1} / ${v.slides.length}`;
+  };
+
+  openMd(`
+    <div>
+      <h3 style="margin:0 0 10px">🎬 ${esc(v.title)}</h3>
+      <div style="position:relative;background:#0d2250;border-radius:12px;overflow:hidden">
+        <img id="vid_slide_img" src="${esc(v.slides[0].img)}" style="width:100%;height:min(54vh,360px);object-fit:cover;display:block" alt="">
+        <div style="position:absolute;inset:auto 0 0 0;background:linear-gradient(transparent,rgba(0,0,0,0.85));color:#fff;padding:24px 14px 12px">
+          <div id="vid_slide_cap" style="font-size:15px;font-weight:700">${esc(v.slides[0].cap)}</div>
+          <div style="font-size:12px;color:#ffd27a;margin-top:4px">▶ వీడియో ప్రెజెంటేషన్ • స్లైడ్ <span id="vid_prog">1 / ${v.slides.length}</span></div>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;flex-wrap:wrap;gap:8px">
+        <div style="display:flex;gap:6px">
+          <button class="b s n" id="vid_prev">‹ మునుపటి</button>
+          <button class="b s" id="vid_next">తదుపరి ›</button>
+        </div>
+        <button class="b ghost" onclick="if(VIDEO_TIMER)clearInterval(VIDEO_TIMER);closeMd()">మూసివేయి ✕</button>
+      </div>
+    </div>`, true);
+
+  $('vid_prev').onclick = () => { sIdx = (sIdx - 1 + v.slides.length) % v.slides.length; renderSlide(); };
+  $('vid_next').onclick = () => { sIdx = (sIdx + 1) % v.slides.length; renderSlide(); };
+  VIDEO_TIMER = setInterval(() => {
+    if (!$('vid_slide_img')) { clearInterval(VIDEO_TIMER); return; }
+    sIdx = (sIdx + 1) % v.slides.length;
+    renderSlide();
+  }, 2800);
+}
+
 // ---------------- Home View (Public Visitor + Logged In) ----------------
 function homeView() {
   const PRIMARY_KEYS = ['family', 'tree', 'member', 'insure', 'donate', 'biodata'];
@@ -227,9 +397,9 @@ function homeView() {
     </div>`;
 
   return `
-    <div class="card">
+    <div class="card hero-card">
       <h2>🙏 బొర్సు ఆత్మీయ సంస్థకు స్వాగతం</h2>
-      <p style="line-height:1.85;margin:0 0 8px">
+      <p style="line-height:1.85;margin:0 0 10px">
         <strong>బొర్సు ఆత్మీయ సంస్థ (రిజిస్ట్రేషన్ నెం. 159/2012)</strong> — గోదావరి జిల్లాల మరియు ప్రపంచవ్యాప్తంగా ఉన్న బొర్సు కుటుంబాలన్నింటినీ ఒకే ఆత్మీయ వేదికపైకి తీసుకువచ్చే సంఘం.
         <strong>"సమిష్టిగా ముందుకు"</strong> అనే నినాదంతో ఐక్యత, పరస్పర సహకారం, కుటుంబ విలువలు, విద్యా-వైద్య సహాయం మరియు సమాజ సేవే మా లక్ష్యం.
       </p>
@@ -243,6 +413,31 @@ function homeView() {
       ${!U ? `<div class="note" style="margin-top:12px">🔐 కుటుంబ వివరాలు, వంశ వృక్షం, సభ్యత్వం, కమిటీలు, చరిత్ర మరియు గ్యాలరీ చూడటానికి దయచేసి <a href="#login" style="font-weight:700;color:var(--sf)">లాగిన్ / నమోదు</a> చేయండి.</div>` : ''}
     </div>
 
+    <div class="card heritage-card">
+      <h2>🦁 బొర్సు వంశ వైభవం & వారసత్వం</h2>
+      <div class="heritage-wrap">
+        <img class="heritage-img" src="assets/heritage_royal.jpg" alt="బొర్సు వంశ వైభవం">
+        <div class="heritage-boxes">
+          <div class="h-box">
+            <h4>👑 మూలాలు & పేరు అర్థం (క్షత్రియ వారసత్వం)</h4>
+            బొర్సు (బొరుసు) వంశం ప్రాచీన <b>సూర్యవంశ క్షత్రియుల</b> వారసత్వానికి ప్రతీక. తెలుగులో <b>"బొర్సు"</b> అంటే <i>"టైగర్ ఐస్ కలవారు"</i>, <i>"బలవంతుడు / ధైర్యవతి"</i> మరియు <i>"ప్రేమకు మారు పేరు"</i> (ప్రేమతో కూడిన బలం) అని అర్థం.
+          </div>
+          <div class="h-box b2">
+            <h4>⚔️ విజయనగర సామ్రాజ్య వీరత్వం</h4>
+            బొర్సు వీరులు <b>శ్రీ కృష్ణదేవరాయల</b> ఆయుధదలంలో కీలక పాత్ర పోషించారు. తలపట్టి యుద్ధంలో ఒక బొర్సు సారథి ఒంటరిగా <b>100 మంది శత్రువులను</b> ఎదుర్కొని విజయం సాధించిన గాథ వారి అపార ధైర్యానికి చిహ్నం.
+          </div>
+          <div class="h-box b3">
+            <h4>🛡️ ఐక్యత్వం & గోదావరి జిల్లాల్లో సేవా స్ఫూర్తి</h4>
+            ఒకే కుటుంబం నుంచి వేలాది మంది ఒకే గ్రామంలో ఐక్యంగా ఉంటూ, చారిత్రకంగా <b>సైనిక / పోలీస్ దళాల్లో</b> దేశ సేవ చేశారు. గోదావరి జిల్లాలలో బొర్సు కుటుంబాలు ఇప్పటికీ ఒకే గోత్రంతో బలంగా, ఐక్యంగా నిలుస్తాయి.
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="b" onclick="tapTile('history')">📖 పూర్తి వంశ చరిత్ర చదవండి</button>
+        <button class="b n" onclick="tapTile('tree')">🌳 వంశ వృక్షం చూడండి</button>
+      </div>
+    </div>
+
     <div class="card conv-banner">
       <img src="assets/convention.jpg" alt="BAS కన్వెన్షన్ లోగో">
       <div>
@@ -252,8 +447,45 @@ function homeView() {
         </p>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="b" onclick="tapTile('gallery')">🖼️ ఫోటో గ్యాలరీ చూడండి</button>
-          <button class="b n" onclick="tapTile('history')">📖 సంస్థ చరిత్ర</button>
+          <button class="b n" onclick="tapTile('aims')">🎯 సంస్థ ఆశయాలు</button>
         </div>
+      </div>
+    </div>
+
+    <div class="card media-card">
+      <h2>📸 ఈవెంట్స్, ఫోటోలు & వీడియో గ్యాలరీ</h2>
+      <div class="media-tabs">
+        <button type="button" id="tab_ev" class="media-tab ${HOME_MEDIA_TAB === 'events' ? 'active' : ''}" onclick="switchHomeMedia('events')">🎉 ఈవెంట్స్ & ఫోటోలు (${HOME_EVENTS.length})</button>
+        <button type="button" id="tab_vid" class="media-tab ${HOME_MEDIA_TAB === 'videos' ? 'active' : ''}" onclick="switchHomeMedia('videos')">🎬 వీడియో గ్యాలరీ (${HOME_VIDEOS.length})</button>
+      </div>
+
+      <div id="home_ev_box" class="event-grid" style="display:${HOME_MEDIA_TAB === 'events' ? '' : 'none'}">
+        ${HOME_EVENTS.map((ev, i) => `
+          <div class="event-card" onclick="previewHomeEvent(${i})">
+            <div class="event-thumb">
+              <img src="${esc(ev.img)}" alt="${esc(ev.title)}" loading="lazy">
+              <span class="event-badge">${esc(ev.tag)}</span>
+            </div>
+            <div class="event-info">
+              <b>${esc(ev.title)}</b>
+              <div style="color:var(--muted)">${esc(ev.desc)}</div>
+            </div>
+          </div>`).join('')}
+      </div>
+
+      <div id="home_vid_box" class="video-grid" style="display:${HOME_MEDIA_TAB === 'videos' ? '' : 'none'}">
+        ${HOME_VIDEOS.map((v, i) => `
+          <div class="video-card" onclick="playHomeVideo(${i})">
+            <div class="video-thumb">
+              <img src="${esc(v.thumb)}" alt="${esc(v.title)}" loading="lazy">
+              <span class="event-badge">⏱️ ${esc(v.duration)}</span>
+              <div class="play-overlay"><div class="play-btn">▶</div></div>
+            </div>
+            <div class="video-info">
+              <b>${esc(v.title)}</b>
+              <div style="color:var(--muted)">${esc(v.desc)}</div>
+            </div>
+          </div>`).join('')}
       </div>
     </div>
 
@@ -289,6 +521,14 @@ function homeView() {
         <button type="button" id="sevalu_toggle_btn" class="b n" onclick="toggleSevalu()">
           ${SEE_MORE_SEVALU ? 'తక్కువ చూపించు ▴' : `మరిన్ని చూడండి (${extraTiles.length}) ▾`}
         </button>
+      </div>
+    </div>
+
+    <div class="card social-card">
+      <h2>🌐 సోషల్ మీడియాలో మాతో కలవండి</h2>
+      <p style="margin:0 0 12px;font-size:14px;opacity:.92">బొర్సు ఆత్మీయ సంస్థ కార్యక్రమాలు, వీడియోలు మరియు తక్షణ అప్‌డేట్ల కోసం మా సోషల్ మీడియా ఛానల్స్‌లో చేరండి:</p>
+      <div class="social-bar">
+        ${socialIconsHtml(false)}
       </div>
     </div>`;
 }
@@ -1576,6 +1816,10 @@ async function adminView() {
         <div class="field" style="grid-column:1/-1"><label>స్క్రోలింగ్ నోటీసు (Marquee)</label><input id="set_mq" value="${esc(SETTINGS.marquee || '')}"></div>
         <div class="field"><label>చిరునామా</label><input id="set_addr" value="${esc(SETTINGS.address || '')}"></div>
         <div class="field"><label>సంప్రదింపు వివరాలు</label><input id="set_cnt" value="${esc(SETTINGS.contact || '')}"></div>
+        <div class="field"><label>WhatsApp లింక్</label><input id="set_wa" value="${esc((SETTINGS.socials || {}).whatsapp || '')}"></div>
+        <div class="field"><label>YouTube లింక్</label><input id="set_yt" value="${esc((SETTINGS.socials || {}).youtube || '')}"></div>
+        <div class="field"><label>Facebook లింక్</label><input id="set_fb" value="${esc((SETTINGS.socials || {}).facebook || '')}"></div>
+        <div class="field"><label>Instagram లింక్</label><input id="set_ig" value="${esc((SETTINGS.socials || {}).instagram || '')}"></div>
       </div>
       <button class="b g" onclick="saveSettings()">💾 సెట్టింగ్స్ సేవ్ చేయండి</button>
     </div>
@@ -1622,7 +1866,13 @@ async function saveSettings() {
       roles: [$('set_r0').value, $('set_r1').value, $('set_r2').value],
       marquee: $('set_mq').value,
       address: $('set_addr').value,
-      contact: $('set_cnt').value
+      contact: $('set_cnt').value,
+      socials: {
+        whatsapp: $('set_wa').value,
+        youtube: $('set_yt').value,
+        facebook: $('set_fb').value,
+        instagram: $('set_ig').value
+      }
     };
     const res = await api('/settings', { method: 'PUT', json: payload });
     SETTINGS = { ...SETTINGS, ...res.settings };

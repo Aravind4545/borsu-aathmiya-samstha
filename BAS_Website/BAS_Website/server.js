@@ -83,6 +83,7 @@ function normalizeDb(rawData) {
   const curRoles = [0, 1, 2].map(i => String((data.settings.roles || [])[i] || ''));
   data.settings.names = curNames.every(x => !x) ? [...DEFAULT_SETTINGS.names] : curNames;
   data.settings.roles = curRoles.every(x => !x) ? [...DEFAULT_SETTINGS.roles] : curRoles;
+  data.settings.socials = { ...DEFAULT_SETTINGS.socials, ...(data.settings.socials || {}) };
   data.names = [...data.settings.names];
 
   for (const k of TEXT_KEYS) {
@@ -386,6 +387,7 @@ app.get('/api/settings', (req, res) => {
     marquee: db.settings.marquee,
     contact: db.settings.contact,
     address: db.settings.address,
+    socials: db.settings.socials || DEFAULT_SETTINGS.socials,
     demoMode: true,
     ephemeral: IS_VERCEL && !HAS_REMOTE_DB
   });
@@ -403,6 +405,14 @@ app.put('/api/settings', auth, adminOnly, async (req, res) => {
   if (body.marquee !== undefined) db.settings.marquee = String(body.marquee).trim().slice(0, 400);
   if (body.contact !== undefined) db.settings.contact = String(body.contact).trim().slice(0, 160);
   if (body.address !== undefined) db.settings.address = String(body.address).trim().slice(0, 160);
+  if (body.socials && typeof body.socials === 'object') {
+    db.settings.socials = {
+      whatsapp: String(body.socials.whatsapp || '').trim().slice(0, 240),
+      youtube: String(body.socials.youtube || '').trim().slice(0, 240),
+      facebook: String(body.socials.facebook || '').trim().slice(0, 240),
+      instagram: String(body.socials.instagram || '').trim().slice(0, 240)
+    };
+  }
   await save();
   res.json({ ok: 1, settings: db.settings });
 });
