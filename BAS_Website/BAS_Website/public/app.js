@@ -63,6 +63,7 @@ let PAY_DRAFT = null;
 let TREE_STATE = { zoom: 1, collapsed: {}, highlightId: '' };
 let GALLERY_STATE = { album: 'ALL', limit: 36, list: [] };
 let READER_STATE = { history: 0, aims: 0, bylaw: 0 };
+let SEE_MORE_SEVALU = false;
 
 try { TOKEN = localStorage.bas_t || ''; } catch (e) {}
 
@@ -198,12 +199,32 @@ function tapTile(k) {
   }
 }
 
+function toggleSevalu() {
+  SEE_MORE_SEVALU = !SEE_MORE_SEVALU;
+  const moreEl = $('more_sevalu');
+  const btnEl = $('sevalu_toggle_btn');
+  if (!moreEl || !btnEl) return;
+  moreEl.style.display = SEE_MORE_SEVALU ? 'contents' : 'none';
+  btnEl.textContent = SEE_MORE_SEVALU
+    ? 'తక్కువ చూపించు ▴'
+    : `మరిన్ని చూడండి (${moreEl.children.length}) ▾`;
+}
+
 // ---------------- Home View (Public Visitor + Logged In) ----------------
 function homeView() {
+  const PRIMARY_KEYS = ['family', 'tree', 'member', 'insure', 'donate', 'biodata'];
   const allTiles = [
     ...Object.entries(MODS).map(([k, v]) => ({ k, title: v.title, icon: v.icon })),
     ...Object.entries(LIST_VIEWS).map(([k, v]) => ({ k, title: v.title, icon: v.icon }))
   ];
+  const primaryTiles = PRIMARY_KEYS.map(k => allTiles.find(t => t.k === k)).filter(Boolean);
+  const extraTiles = allTiles.filter(t => !PRIMARY_KEYS.includes(t.k));
+  const renderTile = (t, i) => `
+    <div class="tile" style="--c:${TILE_COLORS[i % TILE_COLORS.length]}" onclick="tapTile('${t.k}')">
+      <i>${t.icon}</i>
+      ${esc(t.title)}
+      ${!U ? '<small>🔒 లాగిన్ అవసరం</small>' : ''}
+    </div>`;
 
   return `
     <div class="card">
@@ -257,14 +278,17 @@ function homeView() {
     </div>
 
     <div class="card">
-      <h2>🗂️ సంస్థ సేవలు & విభాగాలు (21 మాడ్యూల్స్)</h2>
+      <h2>🗂️ సంస్థ సేవలు</h2>
       <div class="tiles">
-        ${allTiles.map((t, i) => `
-          <div class="tile" style="--c:${TILE_COLORS[i % TILE_COLORS.length]}" onclick="tapTile('${t.k}')">
-            <i>${t.icon}</i>
-            ${esc(t.title)}
-            ${!U ? '<small>🔒 లాగిన్ అవసరం</small>' : ''}
-          </div>`).join('')}
+        ${primaryTiles.map((t, i) => renderTile(t, i)).join('')}
+        <div id="more_sevalu" style="display:${SEE_MORE_SEVALU ? 'contents' : 'none'}">
+          ${extraTiles.map((t, i) => renderTile(t, i + primaryTiles.length)).join('')}
+        </div>
+      </div>
+      <div style="text-align:center;margin-top:14px">
+        <button type="button" id="sevalu_toggle_btn" class="b n" onclick="toggleSevalu()">
+          ${SEE_MORE_SEVALU ? 'తక్కువ చూపించు ▴' : `మరిన్ని చూడండి (${extraTiles.length}) ▾`}
+        </button>
       </div>
     </div>`;
 }
